@@ -63,10 +63,10 @@ cd() {
 
 ## Automatic Flox activation in the container
 
-`/etc/profile.d/flox-autoactivate.sh` (sourced from `/etc/bash.bashrc` and login shells) activates two layers just before the first prompt:
+Two layers are active in every interactive shell:
 
-1. **`jbayer/default`** from FloxHub (`-m run`), shared tools and the prompt. Override it with `FLOX_AUTOACTIVATE_DEFAULT`, or set it empty to skip. It's marked trusted in `/etc/flox.toml`.
-2. **The project environment** at `$FLOX_AUTOACTIVATE_DIR` (set to the workspace folder by `devcontainer.json`, otherwise `$PWD`), if `.flox/env/manifest.toml` exists.
+1. **`jbayer/default`** from FloxHub (`-m run`), shared tools and the prompt. `/etc/profile.d/flox-autoactivate.sh` (sourced from `/etc/bash.bashrc` and login shells) activates it just before the first prompt. Override it with `FLOX_AUTOACTIVATE_DEFAULT`, or set it empty to skip. It's marked trusted in `/etc/flox.toml`.
+2. **The project environment**, through Flox's native auto-activation (`man flox-activate`, *AUTO-ACTIVATION*): activating the default installs Flox's prompt hook (`print-hook` installs it if the default is skipped or offline). The hook activates allowed `.flox` environments at or above the current directory and deactivates them when you `cd` away. `devcontainer.json`'s `postStartCommand` runs `flox activate allow` in the workspace folder, so the project activates without asking.
 
 The prompt looks like `flox [example] 🐧 <hostname>:example$`. `FLOX_HIDE_DEFAULT_PROMPT=true` (in `remoteEnv`) hides `default` from the label. The script lives in `/etc` because `/home/flox` is a persistent volume that would mask anything baked into the home directory.
 
@@ -93,14 +93,14 @@ None of the environments include Claude Code by default. Add it to the project (
 ## Troubleshooting
 
 - **"The environment lockfile refers to a version of the environment that does not exist locally"**: an `env.lock` was committed with a `local_rev` that was never pushed. Run `flox push` on the machine that made the change, and only commit `env.lock` when `local_rev` is `null`. If `push` reports no changes but `local_rev` is still set, set `rev` to the `local_rev` value and `local_rev` to `null`.
-- **"This environment is not yet compatible with your system (aarch64-linux)"**: the whole repo is mounted at `/workspaces/devcontainers`, so flox's auto-activation can find the macOS-only root `.flox`. Answer **deny** when the container asks to auto-activate `/workspaces/devcontainers`, or set it to `"deny"` under `[auto_activate_environments]` in `~/.config/flox/flox.toml` inside the container.
+- **"This environment is not yet compatible with your system (aarch64-linux)"**: the whole repo is mounted at `/workspaces/devcontainers`, so flox's auto-activation can find the macOS-only root `.flox`. Answer **N** when the container asks to auto-activate `/workspaces/devcontainers` (once per `/home/flox` volume; the answer is saved), or run `flox activate deny --dir /workspaces/devcontainers` inside the container.
 - **Changes to `jbayer/default` don't show up in the container**: the cached copy stays pinned. Run `flox pull -r jbayer/default` inside the container.
 
 ## Building the image
 
 ```sh
-docker buildx build -t jbayer/devcontainer-flox:1.21.0 -t jbayer/devcontainer-flox:latest docker/
-docker push jbayer/devcontainer-flox:1.21.0 && docker push jbayer/devcontainer-flox:latest
+docker buildx build -t jbayer/devcontainer-flox:1.21.0-1 -t jbayer/devcontainer-flox:latest docker/
+docker push jbayer/devcontainer-flox:1.21.0-1 && docker push jbayer/devcontainer-flox:latest
 ```
 
 Then update the image tag/digest in `example/.devcontainer/devcontainer.json` and rebuild the container (**Dev Containers: Rebuild Container**). **After any image update, remove the `/nix` volume** (`docker volume rm devcontainer-nix-store-multiuser`, after removing containers that use it). Docker copies the image's `/nix` into the volume only when the volume is created, so an old volume keeps the previous Flox release and the container fails with `flox: /nix/store/...-flox-<version>/bin/flox: No such file or directory`. The `/home/flox` volume can stay. For a clean slate, run `docker volume rm devcontainer-nix-store-multiuser <folder>-flox-home`. If you're upgrading from an old single-user setup, also remove the old `devcontainer-nix-store` volume.

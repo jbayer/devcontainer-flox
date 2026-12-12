@@ -1,49 +1,33 @@
-# Flox auto-activation for interactive shells.
+# Flox activation for interactive shells.
 #
-# Activates two layers so their packages, hooks, and prompt indicator are
-# available:
-#   1. The default base environment on FloxHub (jbayer/default), pulled and
-#      activated with `-m run`. Attempted for every shell. Overridable per
-#      container via $FLOX_AUTOACTIVATE_DEFAULT; set it empty to skip the base.
-#   2. An additional *project* environment layered on top: $FLOX_AUTOACTIVATE_DIR
-#      (the devcontainer sets this to the workspace folder), falling back to the
-#      current directory for plain `docker run`. Only layered if
-#      <dir>/.flox/env/manifest.toml exists; otherwise just the base is active.
+# Activates the default base environment from FloxHub (jbayer/default) in run
+# mode. Override it per container with $FLOX_AUTOACTIVATE_DEFAULT, or set it
+# empty to skip it. The project environment is not handled here: the
+# in-place activation installs Flox's prompt hook, and Flox's native
+# auto-activation then activates any allowed .flox environment at or above the
+# current directory (and deactivates it when you leave).
 #
-# Activation is *deferred* to just before the first prompt via PROMPT_COMMAND.
-# This matters for the prompt: bash sources /etc/bash.bashrc (where this is
-# wired in) BEFORE ~/.bashrc, and flox shows its `flox [env]` indicator by
-# setting PS1 during activation. If we activated immediately, ~/.bashrc would
-# run afterward and overwrite PS1, dropping the indicator. Running at the first
-# prompt means PS1 is already final, so flox's indicator sticks.
-#
-# Guarded by $FLOX_ENV so it runs once per shell and won't recurse into the
-# sub-processes activation spawns. Lives in /etc (sourced from /etc/bash.bashrc
-# and /etc/profile.d) rather than ~/.bashrc because the devcontainer mounts a
-# persistent volume over /home/flox that would mask the home directory.
-#
-# Both activations are best-effort: `flox activate` only emits its eval script
-# on success, so a failed pull (e.g. offline) yields an empty eval and the
-# shell still starts.
+# Activation waits until just before the first prompt (PROMPT_COMMAND): bash
+# sources /etc/bash.bashrc before ~/.bashrc, which resets PS1, so activating
+# any earlier would lose flox's prompt indicator. This lives in /etc because
+# the devcontainer mounts a persistent volume over /home/flox.
 
-# Default base environment on FloxHub, activated for every shell unless
-# overridden (set FLOX_AUTOACTIVATE_DEFAULT empty to disable).
 FLOX_AUTOACTIVATE_DEFAULT="${FLOX_AUTOACTIVATE_DEFAULT-jbayer/default}"
 
 if [ -n "${PS1:-}" ] && [ -z "${FLOX_ENV:-}" ] && command -v flox >/dev/null 2>&1; then
-  _flox_dir="${FLOX_AUTOACTIVATE_DIR:-$PWD}"
-  _FLOX_AUTOACTIVATE_DEFAULT_PENDING="$FLOX_AUTOACTIVATE_DEFAULT"
-  [ -f "$_flox_dir/.flox/env/manifest.toml" ] && _FLOX_AUTOACTIVATE_DIR_PENDING="$_flox_dir"
   _flox_autoactivate() {
-    # Single-shot: activate the first time the prompt is about to render.
     [ -n "${_FLOX_AUTOACTIVATE_DONE:-}" ] && return
     _FLOX_AUTOACTIVATE_DONE=1
-    # Default base layer first, then the project layer on top of it.
-    [ -n "${_FLOX_AUTOACTIVATE_DEFAULT_PENDING:-}" ] && \
-      eval "$(flox activate -r "$_FLOX_AUTOACTIVATE_DEFAULT_PENDING" -m run)"
-    [ -n "${_FLOX_AUTOACTIVATE_DIR_PENDING:-}" ] && \
-      eval "$(flox activate -d "$_FLOX_AUTOACTIVATE_DIR_PENDING")"
+    local _script=""
+    # If the default can't be activated (offline, or skipped), still install
+    # the hook so project auto-activation works.
+    [ -n "$FLOX_AUTOACTIVATE_DEFAULT" ] && \
+      _script="$(flox activate -r "$FLOX_AUTOACTIVATE_DEFAULT" -m run)"
+    [ -n "$_script" ] || _script="$(flox activate print-hook)"
+    eval "$_script"
+    # The hook was added to PROMPT_COMMAND while it was already running, so
+    # run it once now to auto-activate the project at the first prompt.
+    declare -F _flox_hook >/dev/null && _flox_hook
   }
   PROMPT_COMMAND="_flox_autoactivate${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
-  unset _flox_dir
 fi
