@@ -1,6 +1,6 @@
 {
   "name": "Dev Container Example",
-  "image": "jbayer/devcontainer-flox:1.19.2@sha256:7c8a314bda85983cee7d4f88d09f937cbce152ef5fc4874a2389f63d69786b50",
+  "image": "jbayer/devcontainer-flox:1.21.0@sha256:3dd06fb060e08c8b1c9af3126e8fae3965b2d7c3d1e01917d30e3af1b8dfd678",
   "features": {
       },
   "customizations": {

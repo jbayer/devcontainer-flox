@@ -99,8 +99,8 @@ None of the environments include Claude Code by default. Add it to the project (
 ## Building the image
 
 ```sh
-docker buildx build -t jbayer/devcontainer-flox:1.19.2 -t jbayer/devcontainer-flox:latest docker/
-docker push --all-tags jbayer/devcontainer-flox
+docker buildx build -t jbayer/devcontainer-flox:1.21.0 -t jbayer/devcontainer-flox:latest docker/
+docker push jbayer/devcontainer-flox:1.21.0 && docker push jbayer/devcontainer-flox:latest
 ```
 
-Then update the image tag/digest in `example/.devcontainer/devcontainer.json` and rebuild the container (**Dev Containers: Rebuild Container**). Volumes keep their contents across image updates. For a clean slate, run `docker volume rm devcontainer-nix-store-multiuser <folder>-flox-home`. If you're upgrading from an old single-user setup, also remove the old `devcontainer-nix-store` volume.
+Then update the image tag/digest in `example/.devcontainer/devcontainer.json` and rebuild the container (**Dev Containers: Rebuild Container**). **After any image update, remove the `/nix` volume** (`docker volume rm devcontainer-nix-store-multiuser`, after removing containers that use it). Docker copies the image's `/nix` into the volume only when the volume is created, so an old volume keeps the previous Flox release and the container fails with `flox: /nix/store/...-flox-<version>/bin/flox: No such file or directory`. The `/home/flox` volume can stay. For a clean slate, run `docker volume rm devcontainer-nix-store-multiuser <folder>-flox-home`. If you're upgrading from an old single-user setup, also remove the old `devcontainer-nix-store` volume.
