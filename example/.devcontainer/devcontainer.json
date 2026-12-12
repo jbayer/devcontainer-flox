@@ -15,7 +15,7 @@
     "source=/run/host-services/ssh-auth.sock,target=/run/host-services/ssh-auth.sock,type=bind",
     "source=${localEnv:HOME}/.gitconfig,target=/home/flox/.gitconfig,type=bind,readonly",
     "source=${localEnv:HOME}/.ssh,target=/home/flox/.ssh,type=bind,readonly",
-    "source=devcontainer-nix-store-multiuser,target=/nix,type=volume",
+    "source=devcontainer-nix-store-flox-1.21.0,target=/nix,type=volume",
     "source=${localWorkspaceFolderBasename}-flox-home,target=/home/flox,type=volume"
   ],
   "remoteEnv": {

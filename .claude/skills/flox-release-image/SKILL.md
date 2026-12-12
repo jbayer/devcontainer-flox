@@ -16,7 +16,7 @@ example devcontainer to the new image digest. One release = one commit titled
 | --- | --- |
 | `docker/Dockerfile` | `.deb` URL: `.../stable/deb/flox-<version>.aarch64-linux.deb` |
 | `README.md` | `docker buildx build -t jbayer/devcontainer-flox:<version> ...` in *Building the image* |
-| `example/.devcontainer/devcontainer.json` | `"image": "jbayer/devcontainer-flox:<version>@sha256:<digest>"` |
+| `example/.devcontainer/devcontainer.json` | `"image": "jbayer/devcontainer-flox:<version>@sha256:<digest>"`, and the `/nix` mount `source=devcontainer-nix-store-flox-<version>` |
 
 `grep -rn '<old-version>' docker README.md example/.devcontainer` must come back
 empty when you are done. The README tag and the digest pin may carry an
@@ -24,8 +24,8 @@ image-revision suffix (`1.21.0-1`), so the grep also finds those.
 
 **Image-only rebuilds** (a script or Dockerfile change, same Flox version) are
 tagged `<version>-<n>`, for example `1.21.0-1`, plus `latest`. A pushed tag is
-never re-pushed with different contents. Run steps 5 to 8 only. The `/nix`
-volume can stay, because the Flox store paths have not changed.
+never re-pushed with different contents. Run steps 5 to 8 only. Keep the
+`/nix` volume name: the Flox store paths have not changed.
 
 ## Steps
 
@@ -83,16 +83,14 @@ volume can stay, because the Flox store paths have not changed.
    Put it in `devcontainer.json` as `jbayer/devcontainer-flox:$NEW@sha256:...`.
    Use the registry's digest, not a local image ID.
 
-7. **Smoke test** the real devcontainer. First **remove the `/nix` volume**.
-   Docker copies an image's `/nix` into a named volume only when the volume is
-   first created, so an existing `devcontainer-nix-store-multiuser` still holds
-   the old release. Without removing it, the container fails with `flox:
-   /nix/store/...-flox-<NEW>/bin/flox: No such file or directory`, and
-   `postStartCommand` fails too. Remove only containers that use the volume,
-   after checking them with `docker ps -a --filter volume=...`:
+7. **Smoke test** the real devcontainer. The `/nix` volume is named after the
+   Flox version (`devcontainer-nix-store-flox-<version>`), so the new release
+   gets a new volume that Docker seeds from the image. Docker copies an image's
+   `/nix` into a named volume only when the volume is first created, so reusing
+   an old volume would fail with `flox: /nix/store/...-flox-<NEW>/bin/flox: No
+   such file or directory`. If that error appears, the volume name in
+   `devcontainer.json` was not bumped.
    ```sh
-   docker ps -a --filter volume=devcontainer-nix-store-multiuser -q | xargs -r docker rm -f
-   docker volume rm devcontainer-nix-store-multiuser
    devcontainer up --workspace-folder example --remove-existing-container
    devcontainer exec --workspace-folder example flox --version            # $NEW
    devcontainer exec --workspace-folder example flox activate -- hello    # Hello, world!
@@ -108,13 +106,19 @@ volume can stay, because the Flox store paths have not changed.
    To test before publishing, point `devcontainer.json` at the local
    `jbayer/devcontainer-flox:$NEW` tag. Step 6 replaces it with the digest.
 
+   After the smoke test passes, list old store volumes with
+   `docker volume ls -q --filter name=devcontainer-nix-store`. **Ask the user**
+   before removing any, because they hold downloaded packages. Remove only
+   volumes no container uses (`docker ps -a --filter volume=<name>`).
+
 8. **Commit** `update to flox $NEW`. Include the Dockerfile, README,
    devcontainer.json, and any `env.lock`/`manifest.lock` changes (with
    `local_rev: null`). Push only if the user asks.
 
 ## Common mistakes
 
-- Updating the Dockerfile but not the README build tag, or not the digest pin.
+- Updating the Dockerfile but not the README build tag, the digest pin, or the
+  `/nix` volume name.
 - Committing `env.lock` with `local_rev` set, before `flox push`.
 - Pinning the digest of an image you built but did not push. It doesn't
   resolve for anyone else.

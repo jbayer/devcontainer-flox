@@ -72,7 +72,7 @@ The prompt looks like `flox [example] 🐧 <hostname>:example$`. `FLOX_HIDE_DEFA
 
 ## Dev Container configuration
 
-- **`/nix` volume** (`devcontainer-nix-store-multiuser`): the Nix store survives rebuilds.
+- **`/nix` volume** (`devcontainer-nix-store-flox-<version>`): the Nix store survives rebuilds. The name carries the Flox version because Docker seeds a named volume from the image only when the volume is created; a new Flox release gets a new volume, so it can't keep the old release's `flox` binary.
 - **`/home/flox` volume** (`<folder>-flox-home`): shell history, Flox config and agent logins survive rebuilds. The `flox` user is pinned to uid/gid 1000, and `fix-home-perms.sh` repairs ownership on start.
 - **Read-only mounts:** `~/.ssh` and `~/.gitconfig`, plus the SSH agent socket.
 - **Non-root:** runs as `flox` (with `NOPASSWD` sudo for the startup helpers).
@@ -103,4 +103,4 @@ docker buildx build -t jbayer/devcontainer-flox:1.21.0-1 -t jbayer/devcontainer-
 docker push jbayer/devcontainer-flox:1.21.0-1 && docker push jbayer/devcontainer-flox:latest
 ```
 
-Then update the image tag/digest in `example/.devcontainer/devcontainer.json` and rebuild the container (**Dev Containers: Rebuild Container**). **After any image update, remove the `/nix` volume** (`docker volume rm devcontainer-nix-store-multiuser`, after removing containers that use it). Docker copies the image's `/nix` into the volume only when the volume is created, so an old volume keeps the previous Flox release and the container fails with `flox: /nix/store/...-flox-<version>/bin/flox: No such file or directory`. The `/home/flox` volume can stay. For a clean slate, run `docker volume rm devcontainer-nix-store-multiuser <folder>-flox-home`. If you're upgrading from an old single-user setup, also remove the old `devcontainer-nix-store` volume.
+Then update the image tag/digest in `example/.devcontainer/devcontainer.json` and rebuild the container (**Dev Containers: Rebuild Container**). For a new Flox release, also bump the `/nix` volume name in `devcontainer.json`. If you skip it, the container fails with `flox: /nix/store/...-flox-<version>/bin/flox: No such file or directory`. The `/home/flox` volume can stay. Old store volumes are left behind: list them with `docker volume ls --filter name=devcontainer-nix-store` and `docker volume rm` the ones you no longer use. For a clean slate, also run `docker volume rm <folder>-flox-home`. If you're upgrading from an old single-user setup, also remove the old `devcontainer-nix-store` volume.
