@@ -19,7 +19,13 @@ example devcontainer to the new image digest. One release = one commit titled
 | `example/.devcontainer/devcontainer.json` | `"image": "jbayer/devcontainer-flox:<version>@sha256:<digest>"` |
 
 `grep -rn '<old-version>' docker README.md example/.devcontainer` must come back
-empty when you are done.
+empty when you are done. The README tag and the digest pin may carry an
+image-revision suffix (`1.21.0-1`), so the grep also finds those.
+
+**Image-only rebuilds** (a script or Dockerfile change, same Flox version) are
+tagged `<version>-<n>`, for example `1.21.0-1`, plus `latest`. A pushed tag is
+never re-pushed with different contents. Run steps 5 to 8 only. The `/nix`
+volume can stay, because the Flox store paths have not changed.
 
 ## Steps
 
