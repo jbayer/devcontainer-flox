@@ -47,15 +47,18 @@ empty when you are done.
    (`jbayer/devcontainers` at the root, `jbayer/example` in `example/`):
    ```sh
    flox upgrade --dry-run && flox upgrade
-   (cd example && flox upgrade --dry-run && flox upgrade)
+   flox upgrade -d example --dry-run && flox upgrade -d example
    ```
-   Each upgrade leaves `local_rev` set in `.flox/env.lock`. **Ask the user
-   before running `flox push`** (it publishes to FloxHub). Run it from the root
-   and from `example/`. Afterwards, `local_rev` must be `null`. Never commit an
+   Use `-d example` and never `cd example`: when the root environment is
+   active, its zsh `chpwd` hook runs `devcontainer up` on any `cd` into a
+   folder with `.devcontainer/`. Each upgrade leaves `local_rev` set in
+   `.flox/env.lock`. **Ask the user before running `flox push`** (it publishes
+   to FloxHub). Run `flox push` and `flox push -d example`. Afterwards, `local_rev` must be `null`. Never commit an
    `env.lock` with a non-null `local_rev`, because other machines fail with
-   "refers to a version of the environment that does not exist locally". If
-   `push` reports no changes but `local_rev` is still set, copy `local_rev`
-   into `rev` and set `local_rev` to `null`.
+   "refers to a version of the environment that does not exist locally".
+   `flox push` usually leaves `local_rev` set even after it succeeds. When it
+   does, copy `local_rev` into `rev`, set `local_rev` to `null`, and run
+   `flox push` again. It should report that FloxHub is already up to date.
 
 5. **Build and publish the image.** A Docker daemon is required: check with
    `docker info`, and if it fails, ask the user to start Docker Desktop. The
@@ -64,7 +67,7 @@ empty when you are done.
    docker buildx build -t jbayer/devcontainer-flox:$NEW -t jbayer/devcontainer-flox:latest docker/
    docker run --rm jbayer/devcontainer-flox:$NEW flox --version   # must print $NEW
    ```
-   **Ask the user before** `docker push --all-tags jbayer/devcontainer-flox`
+   **Ask the user before** `docker push jbayer/devcontainer-flox:$NEW && docker push jbayer/devcontainer-flox:latest`
    (it publishes to Docker Hub).
 
 6. **Pin the digest.** This needs no daemon and reads the registry:
@@ -74,8 +77,16 @@ empty when you are done.
    Put it in `devcontainer.json` as `jbayer/devcontainer-flox:$NEW@sha256:...`.
    Use the registry's digest, not a local image ID.
 
-7. **Smoke test** the real devcontainer:
+7. **Smoke test** the real devcontainer. First **remove the `/nix` volume**.
+   Docker copies an image's `/nix` into a named volume only when the volume is
+   first created, so an existing `devcontainer-nix-store-multiuser` still holds
+   the old release. Without removing it, the container fails with `flox:
+   /nix/store/...-flox-<NEW>/bin/flox: No such file or directory`, and
+   `postStartCommand` fails too. Remove only containers that use the volume,
+   after checking them with `docker ps -a --filter volume=...`:
    ```sh
+   docker ps -a --filter volume=devcontainer-nix-store-multiuser -q | xargs -r docker rm -f
+   docker volume rm devcontainer-nix-store-multiuser
    devcontainer up --workspace-folder example --remove-existing-container
    devcontainer exec --workspace-folder example flox --version            # $NEW
    devcontainer exec --workspace-folder example flox activate -- hello    # Hello, world!
@@ -84,8 +95,12 @@ empty when you are done.
    `bash -ic '...'` does not exercise it. Ask the user to open an interactive
    shell (`devcontainer exec --workspace-folder example bash`) and confirm the
    `flox [example]` prompt appears with no trust or auto-activate question.
-   The `/nix` and `/home/flox` volumes survive the rebuild, so a pass also
-   means existing users upgrade cleanly.
+   If `flox activate -- hello` fails with "lockfile refers to a version of the
+   environment that does not exist locally", the `example` upgrade from step 4
+   is not pushed yet. Push it, or to test only the image, run
+   `git stash push -- example/.flox`, re-run the test, then `git stash pop`.
+   To test before publishing, point `devcontainer.json` at the local
+   `jbayer/devcontainer-flox:$NEW` tag. Step 6 replaces it with the digest.
 
 8. **Commit** `update to flox $NEW`. Include the Dockerfile, README,
    devcontainer.json, and any `env.lock`/`manifest.lock` changes (with
