@@ -25,20 +25,19 @@
     {
       "attr_path": "devcontainer",
       "broken": false,
-      "derivation": "/nix/store/s5r12nja7p6cgdarhj9fbshd4cc9lfhc-devcontainer-0.91.0.drv",
+      "derivation": "/nix/store/lfz85dhw63saqcs5d6c4s41syqibnhh0-devcontainer-0.91.0.drv",
       "description": "Dev container CLI, run and manage your dev environments via a devcontainer.json",
       "install_id": "devcontainer",
       "license": "MIT",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=f13cc2263db2091fb4650f8029eb334455cbde33",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=a349d4b3ce421fa2a68b233bf13609665ebf0884",
       "name": "devcontainer-0.91.0",
       "pname": "devcontainer",
-      "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
-      "rev_count": 1137158,
-      "rev_date": "2026-12-06T07:15:29Z",
-      "scrape_date": "2026-12-10T05:48:23.544564Z",
+      "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
+      "rev_count": 1139489,
+      "rev_date": "2026-12-09T18:26:48Z",
+      "scrape_date": "2026-12-12T05:50:39.277072Z",
       "stabilities": [
-        "unstable",
-        "staging"
+        "unstable"
       ],
       "unfree": false,
       "version": "0.91.0",
@@ -46,7 +45,7 @@
         "out"
       ],
       "outputs": {
-        "out": "/nix/store/kk8kn5fyd1xpl02kqchvhax1sz14qc1x-devcontainer-0.91.0"
+        "out": "/nix/store/6mknkkx0xi5jm7dmlfjs6ijigb8c7xpv-devcontainer-0.91.0"
       },
       "system": "aarch64-darwin",
       "group": "toplevel",
